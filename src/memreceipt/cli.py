@@ -294,24 +294,24 @@ def _self_command() -> str:
 
 
 def plan_setup(settings: dict[str, Any], command: str) -> tuple[dict[str, Any] | None, str]:
-    """Return (new settings or None if already installed, explanation). Pure; never mutates input."""
-    hooks = settings.get("hooks") if isinstance(settings.get("hooks"), dict) else {}
-    assert isinstance(hooks, dict)
-    groups = hooks.get("SessionStart") if isinstance(hooks.get("SessionStart"), list) else []
-    assert isinstance(groups, list)
+    """Return (new settings or None if already installed, explanation). Pure; never mutates input.
+
+    Raises ``ValueError`` when ``hooks`` or ``hooks.SessionStart`` exist with a shape Claude Code
+    does not accept, rather than replacing the user's value with ours.
+    """
+    hooks = settings.get("hooks", {})
+    if not isinstance(hooks, dict):
+        raise ValueError(f'"hooks" is a {type(hooks).__name__}, expected an object; fix it by hand first')
+    groups = hooks.get("SessionStart", [])
+    if not isinstance(groups, list):
+        raise ValueError(f'"hooks.SessionStart" is a {type(groups).__name__}, expected a list; fix it by hand first')
     for g in groups:
         for h in (g.get("hooks") or []) if isinstance(g, dict) else []:
             if isinstance(h, dict) and "memreceipt" in str(h.get("command", "")) and " hook" in str(h.get("command", "")):
                 return None, "a memreceipt SessionStart hook is already installed"
     new = json.loads(json.dumps(settings))
-    new.setdefault("hooks", {})
-    if not isinstance(new["hooks"], dict):
-        new["hooks"] = {}
-    ss = new["hooks"].get("SessionStart")
-    if not isinstance(ss, list):
-        ss = []
-    ss.append({"hooks": [{"type": "command", "command": command, "timeout": 10}]})
-    new["hooks"]["SessionStart"] = ss
+    new.setdefault("hooks", {}).setdefault("SessionStart", []).append(
+        {"hooks": [{"type": "command", "command": command, "timeout": 10}]})
     return new, f"adds one SessionStart hook ({len(groups)} existing SessionStart group(s) kept)"
 
 
@@ -322,6 +322,7 @@ def cmd_setup(ns: argparse.Namespace) -> int:
         path = res.root / ".claude" / "settings.json"
     else:
         path = cfg / "settings.json"
+    path = path.resolve()  # a symlinked settings file (dotfile managers) must stay a symlink
     try:
         settings = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
     except (OSError, ValueError) as e:
@@ -331,7 +332,11 @@ def cmd_setup(ns: argparse.Namespace) -> int:
         _warn(f"{path} is not a JSON object")
         return 1
     command = f"{_self_command()} hook" + (" --problems-only" if ns.problems_only else "")
-    new, why = plan_setup(settings, command)
+    try:
+        new, why = plan_setup(settings, command)
+    except ValueError as e:
+        _warn(f"{path}: {e}. Nothing was changed.")
+        return 1
     if new is None:
         print(f"{path}: {why}. Nothing to do.")
         return 0

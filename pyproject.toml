@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "memreceipt"
-version = "0.1.0"
+version = "0.1.1"
 description = "A load receipt for Claude Code auto-memory: what MEMORY.md actually loaded, what was cut, and which memories sessions ever open. Zero dependencies."
 readme = "README.md"
 license = { text = "MIT" }

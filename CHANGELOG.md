@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.1 (2026-11-28)
+
+Fixes in `memreceipt setup --write`, the only command that edits a file you own.
+
+- A symlinked `settings.json` (the usual dotfile-manager layout) was replaced by a regular file, and the real file was never edited, so the hook silently did not install. The write now follows the link; the symlink, the real file and its backup stay together.
+- A malformed `hooks` or `hooks.SessionStart` (for example `SessionStart` as an object, or `hooks` as a list) was silently overwritten with ours, dropping what was there. `setup` now stops with exit 1, says what is wrong and changes nothing.
+- 7 new tests in `tests/test_setup_safety.py` (6 fail on 0.1.0).
+
 ## 0.1.0 (2026-11-19)
 
 First release.
