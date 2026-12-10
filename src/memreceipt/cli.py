@@ -21,6 +21,38 @@ from .store import Resolution, all_stores, project_key, resolve
 from .transcripts import Session, same_path, sessions_for
 
 
+class UsageError(Exception):
+    """A bad argument value: one line on stderr, exit 2 (same code argparse uses)."""
+
+
+def _count(text: str) -> int:
+    """argparse type for `--last` / `--limit`: a whole number >= 0 (0 means all)."""
+    try:
+        n = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"invalid whole number: {text!r}") from None
+    if n < 0:
+        raise argparse.ArgumentTypeError(f"must be 0 or more (0 = all), got {n}")
+    return n
+
+
+def _needle(text: str) -> str:
+    if not text.strip():
+        raise argparse.ArgumentTypeError("search text is empty")
+    return text
+
+
+def _check_dirs(ns: argparse.Namespace) -> None:
+    """An explicit --cwd / --config-dir that does not exist is a typo, not a clean report.
+
+    Without this, `status --cwd ./typo` printed "no MEMORY.md" and exited 0, so a CI check
+    pointed at the wrong directory passed forever.
+    """
+    for flag, value in (("--cwd", ns.cwd), ("--config-dir", ns.config_dir)):
+        if value is not None and not Path(value).expanduser().is_dir():
+            raise UsageError(f"{flag}: not a directory: {value}")
+
+
 def _warn(msg: str) -> None:
     print(f"memreceipt: {msg}", file=sys.stderr)
 
@@ -376,18 +408,18 @@ def build_parser() -> argparse.ArgumentParser:
     s.set_defaults(fn=cmd_status)
 
     v = sub.add_parser("verify", parents=[common], help="what each past session actually received, from transcripts")
-    v.add_argument("--last", type=int, default=15, help="show the N most recent sessions (0 = all)")
+    v.add_argument("--last", type=_count, default=15, help="show the N most recent sessions (0 = all)")
     v.add_argument("--session", help="only sessions whose id starts with this")
     v.add_argument("--all-projects", action="store_true", help="scan every transcript dir, not just this repo's")
     v.set_defaults(fn=cmd_verify)
 
     a = sub.add_parser("audit", parents=[common], help="which memory files sessions actually open")
-    a.add_argument("--limit", type=int, default=40, help="rows to show (0 = all)")
+    a.add_argument("--limit", type=_count, default=40, help="rows to show (0 = all)")
     a.add_argument("--all-projects", action="store_true", help="scan every transcript dir, not just this repo's")
     a.set_defaults(fn=cmd_audit)
 
     w = sub.add_parser("where", parents=[common], help="which store this directory maps to, and every store on disk")
-    w.add_argument("--find", metavar="TEXT", help="search every store for TEXT and flag hits outside this one")
+    w.add_argument("--find", metavar="TEXT", type=_needle, help="search every store for TEXT and flag hits outside this one")
     w.set_defaults(fn=cmd_where)
 
     h = sub.add_parser("hook", help="SessionStart hook: reads the hook JSON on stdin")
@@ -408,7 +440,12 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     ns = build_parser().parse_args(argv)
     try:
+        if ns.cmd in ("status", "verify", "audit"):
+            _check_dirs(ns)
         rc: int = ns.fn(ns)
+    except UsageError as e:
+        _warn(str(e))
+        return 2
     except BrokenPipeError:
         return 0
     except KeyboardInterrupt:

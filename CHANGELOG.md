@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.2 (2026-12-10)
+
+Argument checking: awkward values used to produce a plausible-looking clean report.
+
+- `status`, `verify` and `audit` with a mistyped `--cwd` or `--config-dir` printed "no MEMORY.md" and exited 0, so a CI or pre-commit check aimed at the wrong directory passed forever. They now exit 2 with `--cwd: not a directory: ...`. (`where` still accepts a deleted directory: it only reports which store the path maps to.)
+- `verify --last -3` showed every session but the first three, and `audit --limit -2` hid the last two rows and printed a wrong "more" count. Counts must now be whole numbers, 0 or more (0 still means all).
+- `where --find ""` silently skipped the search and looked like "no hits". An empty search text is now an error.
+- 16 new tests in `tests/test_arguments.py` (11 fail on 0.1.1).
+
 ## 0.1.1 (2026-11-28)
 
 Fixes in `memreceipt setup --write`, the only command that edits a file you own.

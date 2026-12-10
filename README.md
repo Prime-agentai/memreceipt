@@ -64,6 +64,7 @@ writes anything.
 | `memreceipt where [--find TEXT]` | Which store this directory maps to and why (git root, worktree, `autoMemoryDirectory`, disabled). Lists every store on the machine. With `--find`, searches all stores and flags hits in **other** stores your sessions here will never see | all stores |
 
 Every command takes `--json`, `--cwd DIR` and `--config-dir DIR` (default `$CLAUDE_CONFIG_DIR` or `~/.claude`).
+A mistyped `--cwd`/`--config-dir` (status, verify, audit) or a bad count is a one-line error on stderr with exit 2, the same code `status` uses for a truncated index, so in CI read stderr or use `--json` (a usage error prints no JSON) to tell them apart.
 
 ### Example: `memreceipt verify`
 
