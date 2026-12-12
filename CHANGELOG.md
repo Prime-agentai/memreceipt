@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.3 (2026-12-12)
+
+Odd stores, settings and transcripts: a clear line instead of a traceback or a plain "no MEMORY.md".
+
+- `verify` and `audit` crashed with `TypeError: 'int' object is not iterable` on a transcript whose `instructions` attachment had a `files` value that was not a list. Such records are skipped; the rest of the session still counts.
+- `autoMemoryDirectory: "~nosuchuser/x"`, `CLAUDE_CONFIG_DIR=~nosuchuser` or `--cwd ~nosuchuser` was a traceback from `expanduser`. The path now stays as written (so it does not exist and is reported as such; the `--cwd`/`--config-dir` flags give the usual "not a directory" exit 2).
+- A `MEMORY.md` that is a directory, or a store path that is a file, read as "no MEMORY.md". The receipt, `status` and `status --json` (`index.problem`) now say what it is.
+- 11 new tests in `tests/test_odd_stores.py` (6 fail on 0.1.2 source).
+
 ## 0.1.2 (2026-12-10)
 
 Argument checking: awkward values used to produce a plausible-looking clean report.

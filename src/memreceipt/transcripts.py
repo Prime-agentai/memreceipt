@@ -170,7 +170,8 @@ def _scan_file(path: Path, sess: Session, store: tuple[str, ...], names: set[str
             att = rec.get("attachment")
             if want_instr and isinstance(att, dict) and att.get("type") == "instructions":
                 sess.instructions_records += 1
-                for f in att.get("files") or []:
+                files = att.get("files")
+                for f in files if isinstance(files, list) else []:
                     if isinstance(f, dict) and f.get("type") == "AutoMem" and isinstance(f.get("content"), str):
                         sess.deliveries.append(parse_delivery(str(ts or ""), str(f.get("path", "")), f["content"]))
             if want_tool and rec.get("type") == "assistant":

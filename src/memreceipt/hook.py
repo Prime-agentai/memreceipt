@@ -34,6 +34,8 @@ def receipt_line(res: Resolution, rep: IndexReport) -> str:
     """The user-facing one-liner."""
     if not res.enabled:
         return f"memreceipt: auto-memory is OFF ({res.disabled_by}); no memory index was loaded"
+    if rep.problem:
+        return f"memreceipt: {rep.problem} ({rep.store}); no memory index was loaded"
     if not rep.exists:
         n = len(rep.topic_files)
         extra = f", but {n} topic file(s) sit in the store with no index" if n else ""

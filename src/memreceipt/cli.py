@@ -17,7 +17,7 @@ from . import __version__
 from .hook import receipt_line
 from .hook import run as run_hook
 from .index import CHAR_LIMIT, LINE_LIMIT, IndexReport, analyze_store, split_lines
-from .store import Resolution, all_stores, project_key, resolve
+from .store import Resolution, all_stores, expand_user, project_key, resolve
 from .transcripts import Session, same_path, sessions_for
 
 
@@ -49,7 +49,7 @@ def _check_dirs(ns: argparse.Namespace) -> None:
     pointed at the wrong directory passed forever.
     """
     for flag, value in (("--cwd", ns.cwd), ("--config-dir", ns.config_dir)):
-        if value is not None and not Path(value).expanduser().is_dir():
+        if value is not None and not expand_user(value).is_dir():
             raise UsageError(f"{flag}: not a directory: {value}")
 
 
@@ -63,7 +63,7 @@ def _home(p: Path | str) -> str:
 
 
 def _cfg(ns: argparse.Namespace) -> Path | None:
-    return Path(ns.config_dir).expanduser() if ns.config_dir else None
+    return expand_user(ns.config_dir) if ns.config_dir else None
 
 
 def _ctx(ns: argparse.Namespace) -> tuple[Resolution, IndexReport]:
@@ -91,7 +91,7 @@ def report_json(res: Resolution, rep: IndexReport) -> dict[str, Any]:
             "exists": rep.exists, "lines": rep.total_lines, "chars": rep.total_chars,
             "loaded_lines": rep.loaded_lines, "loaded_chars": rep.loaded_chars,
             "truncated": rep.truncated, "binding_limit": rep.binding_limit,
-            "entries": len(rep.entries), "long_lines": rep.long_lines,
+            "entries": len(rep.entries), "long_lines": rep.long_lines, "problem": rep.problem,
         },
         "cut_entries": [{"line": e.line, "title": e.title, "target": e.target} for e in rep.cut_entries],
         "dangling": [{"line": e.line, "title": e.title, "target": e.target} for e in rep.dangling],

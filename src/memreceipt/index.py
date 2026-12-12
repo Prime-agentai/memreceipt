@@ -85,6 +85,8 @@ class IndexReport:
     entries: list[Entry] = field(default_factory=list)
     topic_files: list[str] = field(default_factory=list)  # *.md in the store, minus MEMORY.md
     long_lines: list[int] = field(default_factory=list)  # 1-based lines over ENTRY_SOFT_LIMIT
+    #: Why a path that exists cannot be read as an index (a directory, a file where the store should be).
+    problem: str | None = None
 
     @property
     def index_path(self) -> Path:
@@ -180,6 +182,10 @@ def list_topic_files(store: Path) -> list[str]:
 def analyze_store(store: Path) -> IndexReport:
     index = store / INDEX_NAME
     topics = list_topic_files(store)
+    if store.exists() and not store.is_dir():
+        return IndexReport(store=store, exists=False, problem="the memory store path is a file, not a directory")
+    if index.is_dir():
+        return IndexReport(store=store, exists=False, topic_files=topics, problem="MEMORY.md is a directory, not a file")
     try:
         text = index.read_text(encoding="utf-8", errors="replace")
     except OSError:

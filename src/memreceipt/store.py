@@ -28,9 +28,17 @@ _UNSAFE = re.compile(r"[^A-Za-z0-9]")
 MAX_KEY = 200
 
 
+def expand_user(path: Path | str) -> Path:
+    """``~`` expansion that cannot raise: ``~nosuchuser/x`` stays as written (and then does not exist)."""
+    try:
+        return Path(path).expanduser()
+    except RuntimeError:
+        return Path(path)
+
+
 def config_dir() -> Path:
     base = os.environ.get("CLAUDE_CONFIG_DIR")
-    return Path(base).expanduser() if base else Path.home() / ".claude"
+    return expand_user(base) if base else Path.home() / ".claude"
 
 
 def project_key(path: Path | str) -> str:
@@ -124,7 +132,7 @@ class Resolution:
 
 
 def resolve(cwd: Path | str | None = None, cfg: Path | None = None) -> Resolution:
-    here = Path(cwd or os.getcwd()).expanduser().resolve()
+    here = expand_user(cwd or os.getcwd()).resolve()
     cfg = cfg or config_dir()
     root, how = repo_root(here)
     files = settings_files(root, here, cfg)
@@ -132,7 +140,7 @@ def resolve(cwd: Path | str | None = None, cfg: Path | None = None) -> Resolutio
 
     custom, src = _first_setting(files, "autoMemoryDirectory")
     if isinstance(custom, str) and custom.strip():
-        store = Path(custom).expanduser()
+        store = expand_user(custom)
         if not store.is_absolute():
             store = (root / store).resolve()
         source = str(src)
