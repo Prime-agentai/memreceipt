@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.4 (2026-12-27)
+
+`memreceipt setup --write` no longer degrades the file it edits.
+
+- The rewritten settings file came out with the default umask mode, so a `0600` file with tokens in `env` became `0664` (group-readable). It now keeps the original permission bits, and the temp file is created `0600` so it is never wider while being written.
+- Non-ASCII text (a status line with `\u2713`-style symbols, accented names) was rewritten as `\uXXXX` escapes. It is now written as typed.
+- A failed write (disk full, permission error) left a `*.memreceipt.tmp` behind; it is removed and the original is untouched.
+- 3 new tests in `tests/test_setup_safety.py` (all 3 fail on 0.1.3 source).
+
 ## 0.1.3 (2026-12-12)
 
 Odd stores, settings and transcripts: a clear line instead of a traceback or a plain "no MEMORY.md".

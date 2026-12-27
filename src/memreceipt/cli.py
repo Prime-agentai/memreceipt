@@ -7,6 +7,7 @@ import json
 import os
 import shlex
 import shutil
+import stat
 import sys
 import time
 from collections import Counter
@@ -347,6 +348,25 @@ def plan_setup(settings: dict[str, Any], command: str) -> tuple[dict[str, Any] |
     return new, f"adds one SessionStart hook ({len(groups)} existing SessionStart group(s) kept)"
 
 
+def _write_replacing(path: Path, text: str) -> None:
+    """Replace ``path`` atomically, keeping its permission bits (a settings file often holds tokens in ``env``)."""
+    tmp = path.with_suffix(".memreceipt.tmp")
+    try:
+        mode = stat.S_IMODE(path.stat().st_mode) if path.exists() else None
+    except OSError:
+        mode = None
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)  # never wider than the original, even briefly
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        if mode is not None:
+            os.chmod(tmp, mode)
+        os.replace(tmp, path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+
+
 def cmd_setup(ns: argparse.Namespace) -> int:
     cfg = _cfg(ns) or resolve(ns.cwd).config
     if ns.project:
@@ -381,9 +401,7 @@ def cmd_setup(ns: argparse.Namespace) -> int:
         shutil.copy2(path, backup)
         print(f"  backup: {backup}")
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".memreceipt.tmp")
-    tmp.write_text(json.dumps(new, indent=2) + "\n", encoding="utf-8")
-    os.replace(tmp, path)
+    _write_replacing(path, json.dumps(new, indent=2, ensure_ascii=False) + "\n")
     print("Written. New sessions start with a memory load receipt.")
     return 0
 

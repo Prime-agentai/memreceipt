@@ -67,3 +67,40 @@ def test_invalid_json_and_non_object_are_left_untouched(tmp_path: Path) -> None:
         (d / NAME).write_text(text)
         assert main(["setup", "--config-dir", str(d), "--write"]) == 1
         assert (d / NAME).read_text() == text
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX permission bits")
+def test_write_keeps_the_file_mode(tmp_path: Path) -> None:
+    """A settings file with tokens in `env` is often 0600; setup must not widen it."""
+    cfg = _cfg(tmp_path)
+    f = cfg / NAME
+    f.write_text('{"env": {"TOKEN": "x"}}')
+    f.chmod(0o600)
+    assert main(["setup", "--config-dir", str(cfg), "--write"]) == 0
+    assert (f.stat().st_mode & 0o777) == 0o600
+    assert not list(cfg.glob("*.tmp"))
+
+
+def test_write_keeps_non_ascii_text_readable(tmp_path: Path) -> None:
+    cfg = _cfg(tmp_path)
+    f = cfg / NAME
+    f.write_text('{"statusLine": {"command": "echo ✓ café"}}', encoding="utf-8")
+    assert main(["setup", "--config-dir", str(cfg), "--write"]) == 0
+    text = f.read_text(encoding="utf-8")
+    assert "✓ café" in text and "\\u" not in text
+    assert json.loads(text)["statusLine"]["command"] == "echo ✓ café"
+
+
+def test_failed_write_leaves_no_tmp_and_the_original(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    cfg = _cfg(tmp_path)
+    f = cfg / NAME
+    f.write_text('{"model": "x"}')
+
+    def boom(*a: object, **k: object) -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(os, "replace", boom)
+    with pytest.raises(OSError):
+        main(["setup", "--config-dir", str(cfg), "--write"])
+    assert json.loads(f.read_text()) == {"model": "x"}
+    assert not list(cfg.glob("*.tmp"))
